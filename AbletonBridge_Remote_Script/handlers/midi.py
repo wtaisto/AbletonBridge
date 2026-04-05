@@ -5,6 +5,7 @@ from __future__ import absolute_import, print_function, unicode_literals
 import traceback
 
 from ._helpers import get_clip
+from .arrangement import _get_arrangement_clip
 
 
 def get_clip_notes(song, track_index, clip_index, start_time, time_span, start_pitch, pitch_span, ctrl=None):
@@ -451,3 +452,144 @@ def _get_midi_clip(song, track_index, clip_index):
     if not hasattr(clip, 'get_notes'):
         raise TypeError("Clip is not a MIDI clip")
     return clip
+
+
+def _get_arrangement_midi_clip(song, track_index, clip_index):
+    """Get an arrangement MIDI clip with validation."""
+    _, clip = _get_arrangement_clip(song, track_index, clip_index)
+    if not hasattr(clip, 'get_notes'):
+        raise TypeError("Arrangement clip is not a MIDI clip")
+    return clip
+
+
+# --- SMiLE fork: arrangement clip note handlers ---
+
+
+def get_arrangement_clip_notes(song, track_index, clip_index, start_time, time_span, start_pitch, pitch_span, ctrl=None):
+    """Get MIDI notes from an arrangement clip."""
+    try:
+        clip = _get_arrangement_midi_clip(song, track_index, clip_index)
+
+        if time_span == 0.0:
+            time_span = clip.length + 1
+
+        notes_tuple = clip.get_notes(start_time, start_pitch, time_span, pitch_span)
+
+        notes = []
+        for note in notes_tuple:
+            notes.append({
+                "pitch": note[0],
+                "start_time": note[1],
+                "duration": note[2],
+                "velocity": note[3],
+                "mute": note[4] if len(note) > 4 else False,
+            })
+
+        return {
+            "clip_name": clip.name,
+            "clip_length": clip.length,
+            "note_count": len(notes),
+            "notes": notes,
+        }
+    except Exception as e:
+        if ctrl:
+            ctrl.log_message("Error getting arrangement clip notes: " + str(e))
+        raise
+
+
+def add_notes_to_arrangement_clip(song, track_index, clip_index, notes, ctrl=None):
+    """Add MIDI notes to an arrangement clip."""
+    try:
+        clip = _get_arrangement_midi_clip(song, track_index, clip_index)
+
+        if hasattr(clip, 'add_new_notes'):
+            note_specs = []
+            for n in notes:
+                spec = {
+                    "pitch": max(0, min(127, int(n.get("pitch", 60)))),
+                    "start_time": max(0.0, float(n.get("start_time", 0.0))),
+                    "duration": max(0.01, float(n.get("duration", 0.25))),
+                    "velocity": max(1, min(127, int(n.get("velocity", 100)))),
+                    "mute": bool(n.get("mute", False)),
+                }
+                note_specs.append(spec)
+
+            extended = False
+
+            try:
+                import Live
+                if hasattr(Live.Clip, 'MidiNoteSpecification'):
+                    specs = []
+                    for s in note_specs:
+                        specs.append(Live.Clip.MidiNoteSpecification(
+                            pitch=s["pitch"],
+                            start_time=s["start_time"],
+                            duration=s["duration"],
+                            velocity=s["velocity"],
+                            mute=s["mute"],
+                        ))
+                    clip.add_new_notes(tuple(specs))
+                    extended = True
+                else:
+                    raise AttributeError("MidiNoteSpecification not available")
+            except Exception:
+                try:
+                    clip.add_new_notes(tuple([
+                        {
+                            "pitch": s["pitch"],
+                            "start_time": s["start_time"],
+                            "duration": s["duration"],
+                            "velocity": s["velocity"],
+                            "mute": s["mute"],
+                        } for s in note_specs
+                    ]))
+                    extended = True
+                except Exception:
+                    existing = clip.get_notes(0, 0, clip.length + 1, 128)
+                    live_notes = list(existing)
+                    for s in note_specs:
+                        live_notes.append((s["pitch"], s["start_time"], s["duration"], int(s["velocity"]), s["mute"]))
+                    clip.set_notes(tuple(live_notes))
+
+            return {"note_count": len(note_specs), "extended": extended}
+        else:
+            existing = clip.get_notes(0, 0, clip.length + 1, 128)
+            live_notes = list(existing)
+            for n in notes:
+                pitch = max(0, min(127, int(n.get("pitch", 60))))
+                start_time = max(0.0, float(n.get("start_time", 0.0)))
+                duration = max(0.01, float(n.get("duration", 0.25)))
+                velocity = max(1, min(127, int(n.get("velocity", 100))))
+                mute = bool(n.get("mute", False))
+                live_notes.append((pitch, start_time, duration, velocity, mute))
+            clip.set_notes(tuple(live_notes))
+            return {"note_count": len(notes), "extended": False}
+    except Exception as e:
+        if ctrl:
+            ctrl.log_message("Error adding notes to arrangement clip: " + str(e))
+            ctrl.log_message(traceback.format_exc())
+        raise
+
+
+def remove_notes_from_arrangement_clip(song, track_index, clip_index, ctrl=None):
+    """Remove all MIDI notes from an arrangement clip."""
+    try:
+        clip = _get_arrangement_midi_clip(song, track_index, clip_index)
+
+        notes_before = clip.get_notes(0, 0, clip.length + 1, 128)
+        notes_count = len(notes_before)
+
+        if hasattr(clip, 'remove_notes_extended'):
+            clip.remove_notes_extended(0, 128, 0, clip.length + 1)
+        else:
+            clip.remove_notes(0, 0, clip.length + 1, 128)
+
+        return {
+            "cleared": True,
+            "notes_removed": notes_count,
+            "clip_name": clip.name,
+        }
+    except Exception as e:
+        if ctrl:
+            ctrl.log_message("Error removing arrangement clip notes: " + str(e))
+        raise

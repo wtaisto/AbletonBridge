@@ -347,6 +347,9 @@ _MODIFYING_HANDLERS = {
 
     # --- MIDI ---
     "add_notes_extended": lambda song, p, ctrl: handlers.midi.add_notes_extended(song, p.get("track_index", 0), p.get("clip_index", 0), p.get("notes", []), ctrl),
+    # SMiLE fork: arrangement clip note handlers
+    "add_notes_to_arrangement_clip": lambda song, p, ctrl: handlers.midi.add_notes_to_arrangement_clip(song, p.get("track_index", 0), p.get("clip_index", 0), p.get("notes", []), ctrl),
+    "remove_notes_from_arrangement_clip": lambda song, p, ctrl: handlers.midi.remove_notes_from_arrangement_clip(song, p.get("track_index", 0), p.get("clip_index", 0), ctrl),
     "remove_notes_range": lambda song, p, ctrl: handlers.midi.remove_notes_range(
         song, p.get("track_index", 0), p.get("clip_index", 0),
         p.get("from_time", 0.0), p.get("time_span", 0.0),
@@ -381,6 +384,18 @@ _MODIFYING_HANDLERS = {
     "create_step_automation": lambda song, p, ctrl: handlers.automation.create_step_automation(
         song, p.get("track_index", 0), p.get("clip_index", 0),
         p.get("parameter_name", ""), p.get("steps", []), ctrl),
+    # SMiLE fork: arrangement clip envelope handlers (modifying)
+    "create_arrangement_clip_automation": lambda song, p, ctrl: handlers.automation.create_arrangement_clip_automation(
+        song, p.get("track_index", 0), p.get("clip_index", 0),
+        p.get("parameter_name", ""), p.get("automation_points", []), ctrl),
+    "create_arrangement_step_automation": lambda song, p, ctrl: handlers.automation.create_arrangement_step_automation(
+        song, p.get("track_index", 0), p.get("clip_index", 0),
+        p.get("parameter_name", ""), p.get("steps", []), ctrl),
+    "clear_arrangement_clip_automation": lambda song, p, ctrl: handlers.automation.clear_arrangement_clip_automation(
+        song, p.get("track_index", 0), p.get("clip_index", 0),
+        p.get("parameter_name", ""), ctrl),
+    "clear_all_arrangement_clip_envelopes": lambda song, p, ctrl: handlers.automation.clear_all_arrangement_clip_envelopes(
+        song, p.get("track_index", 0), p.get("clip_index", 0), ctrl),
 
     # --- Arrangement ---
     "duplicate_clip_to_arrangement": lambda song, p, ctrl: handlers.arrangement.duplicate_clip_to_arrangement(
@@ -514,6 +529,11 @@ _READONLY_HANDLERS = {
         song, p.get("track_index", 0), p.get("clip_index", 0),
         p.get("start_time", 0.0), p.get("time_span", 0.0),
         p.get("start_pitch", 0), p.get("pitch_span", 128), ctrl),
+    # SMiLE fork: arrangement clip note handlers
+    "get_arrangement_clip_notes": lambda song, p, ctrl: handlers.midi.get_arrangement_clip_notes(
+        song, p.get("track_index", 0), p.get("clip_index", 0),
+        p.get("start_time", 0.0), p.get("time_span", 0.0),
+        p.get("start_pitch", 0), p.get("pitch_span", 128), ctrl),
     "get_notes_extended": lambda song, p, ctrl: handlers.midi.get_notes_extended(
         song, p.get("track_index", 0), p.get("clip_index", 0),
         p.get("start_time", 0.0), p.get("time_span", 0.0), ctrl),
@@ -523,6 +543,15 @@ _READONLY_HANDLERS = {
         song, p.get("track_index", 0), p.get("clip_index", 0),
         p.get("parameter_name", ""), ctrl),
     "list_clip_automated_params": lambda song, p, ctrl: handlers.automation.list_clip_automated_params(
+        song, p.get("track_index", 0), p.get("clip_index", 0), ctrl),
+    # SMiLE fork: arrangement clip envelope handlers (readonly)
+    "get_arrangement_clip_automation": lambda song, p, ctrl: handlers.automation.get_arrangement_clip_automation(
+        song, p.get("track_index", 0), p.get("clip_index", 0),
+        p.get("parameter_name", ""), ctrl),
+    "get_arrangement_clip_automation_value": lambda song, p, ctrl: handlers.automation.get_arrangement_clip_automation_value(
+        song, p.get("track_index", 0), p.get("clip_index", 0),
+        p.get("parameter_name", ""), p.get("time", 0.0), ctrl),
+    "list_arrangement_clip_automated_params": lambda song, p, ctrl: handlers.automation.list_arrangement_clip_automated_params(
         song, p.get("track_index", 0), p.get("clip_index", 0), ctrl),
 
     # --- Audio ---

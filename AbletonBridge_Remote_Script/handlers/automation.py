@@ -6,6 +6,7 @@ import re
 import traceback
 
 from ._helpers import get_track, get_clip
+from .arrangement import _get_arrangement_clip
 
 _RE_SEND_NAME = re.compile(r'^send\s*([a-z])$')
 
@@ -598,4 +599,256 @@ def create_step_automation(song, track_index, clip_index, parameter_name, steps,
         if ctrl:
             ctrl.log_message("Error creating step automation: " + str(e))
             ctrl.log_message(traceback.format_exc())
+        raise
+
+
+# --- SMiLE fork: arrangement clip envelope handlers ---
+
+
+def create_arrangement_clip_automation(song, track_index, clip_index, parameter_name, automation_points, ctrl=None):
+    """Create automation for a parameter within an arrangement clip."""
+    try:
+        track, clip = _get_arrangement_clip(song, track_index, clip_index)
+
+        param = _find_parameter(song, track_index, parameter_name)
+
+        if not hasattr(clip, 'automation_envelope'):
+            if hasattr(clip, 'create_automation_envelope'):
+                envelope = clip.create_automation_envelope(param)
+            else:
+                raise RuntimeError("Arrangement clip does not support automation envelopes")
+        else:
+            envelope = clip.automation_envelope(param)
+
+        if envelope is None:
+            if hasattr(clip, 'create_automation_envelope'):
+                envelope = clip.create_automation_envelope(param)
+            if envelope is None:
+                raise RuntimeError("Could not get automation envelope for parameter '{0}'".format(parameter_name))
+
+        if hasattr(envelope, 'clear'):
+            try:
+                envelope.clear()
+            except Exception:
+                pass
+
+        clip_length = clip.length
+        for point in automation_points:
+            time_val = float(point.get("time", 0.0))
+            time_val = max(0.0, min(clip_length - 0.001, time_val))
+            value = float(point.get("value", 0.0))
+            clamped = max(param.min, min(param.max, value))
+            envelope.insert_step(time_val, 0.0, clamped)
+
+        return {
+            "parameter": parameter_name,
+            "track_index": track_index,
+            "clip_index": clip_index,
+            "points_added": len(automation_points),
+        }
+    except Exception as e:
+        if ctrl:
+            ctrl.log_message("Error creating arrangement clip automation: " + str(e))
+            ctrl.log_message(traceback.format_exc())
+        raise
+
+
+def create_arrangement_step_automation(song, track_index, clip_index, parameter_name, steps, ctrl=None):
+    """Create step automation for a parameter within an arrangement clip."""
+    try:
+        track, clip = _get_arrangement_clip(song, track_index, clip_index)
+        param = _find_parameter(song, track_index, parameter_name)
+
+        if not hasattr(clip, 'automation_envelope'):
+            if hasattr(clip, 'create_automation_envelope'):
+                envelope = clip.create_automation_envelope(param)
+            else:
+                raise RuntimeError("Arrangement clip does not support automation envelopes")
+        else:
+            envelope = clip.automation_envelope(param)
+
+        if envelope is None:
+            if hasattr(clip, 'create_automation_envelope'):
+                envelope = clip.create_automation_envelope(param)
+            if envelope is None:
+                raise RuntimeError("Could not get automation envelope for parameter '{0}'".format(parameter_name))
+
+        if hasattr(envelope, 'clear'):
+            try:
+                envelope.clear()
+            except Exception:
+                pass
+
+        clip_length = clip.length
+        for step in steps:
+            time_val = float(step.get("time", 0.0))
+            time_val = max(0.0, min(clip_length - 0.001, time_val))
+            value = float(step.get("value", 0.0))
+            duration = float(step.get("duration", 0.0))
+            duration = max(0.0, min(clip_length - time_val, duration))
+            clamped = max(param.min, min(param.max, value))
+            envelope.insert_step(time_val, duration, clamped)
+
+        return {
+            "parameter": parameter_name,
+            "track_index": track_index,
+            "clip_index": clip_index,
+            "steps_added": len(steps),
+        }
+    except Exception as e:
+        if ctrl:
+            ctrl.log_message("Error creating arrangement step automation: " + str(e))
+            ctrl.log_message(traceback.format_exc())
+        raise
+
+
+def get_arrangement_clip_automation(song, track_index, clip_index, parameter_name, ctrl=None):
+    """Read automation envelope from an arrangement clip."""
+    try:
+        track, clip = _get_arrangement_clip(song, track_index, clip_index)
+
+        param = _find_parameter(song, track_index, parameter_name)
+
+        if not hasattr(clip, 'automation_envelope'):
+            return {"has_automation": False, "parameter": parameter_name, "reason": "Arrangement clip does not support automation envelopes"}
+
+        envelope = clip.automation_envelope(param)
+        if envelope is None:
+            return {"has_automation": False, "parameter": parameter_name}
+
+        num_samples = 64
+        clip_len = clip.length
+        if clip_len <= 0:
+            return {"has_automation": False, "parameter": parameter_name, "reason": "Clip has zero length"}
+
+        points = []
+        step = clip_len / num_samples
+        for i in range(num_samples):
+            t = i * step
+            try:
+                val = envelope.value_at_time(t)
+                points.append({"time": round(t, 4), "value": round(val, 4)})
+            except Exception as e:
+                if ctrl:
+                    ctrl.log_message("Automation sample at t={0} failed: {1}".format(round(t, 4), e))
+
+        return {
+            "has_automation": True,
+            "parameter": parameter_name,
+            "param_min": param.min,
+            "param_max": param.max,
+            "clip_length": clip_len,
+            "point_count": len(points),
+            "points": points,
+        }
+    except Exception as e:
+        if ctrl:
+            ctrl.log_message("Error getting arrangement clip automation: " + str(e))
+        raise
+
+
+def get_arrangement_clip_automation_value(song, track_index, clip_index, parameter_name, time, ctrl=None):
+    """Read the automation envelope value at a specific time on an arrangement clip."""
+    try:
+        track, clip = _get_arrangement_clip(song, track_index, clip_index)
+        param = _find_parameter(song, track_index, parameter_name)
+
+        if not hasattr(clip, 'automation_envelope'):
+            raise RuntimeError("Arrangement clip does not support automation envelopes")
+
+        envelope = clip.automation_envelope(param)
+        if envelope is None:
+            return {"has_automation": False, "parameter": parameter_name}
+
+        time = float(time)
+        val = envelope.value_at_time(time)
+        return {
+            "parameter": parameter_name,
+            "time": time,
+            "value": round(val, 6),
+            "param_min": param.min,
+            "param_max": param.max,
+        }
+    except Exception as e:
+        if ctrl:
+            ctrl.log_message("Error getting arrangement clip automation value: " + str(e))
+        raise
+
+
+def list_arrangement_clip_automated_params(song, track_index, clip_index, ctrl=None):
+    """List all parameters that have automation in an arrangement clip."""
+    try:
+        track, clip = _get_arrangement_clip(song, track_index, clip_index)
+
+        if not hasattr(clip, 'automation_envelope'):
+            return {"automated_parameters": [], "count": 0, "reason": "Arrangement clip does not support automation envelopes"}
+
+        automated = []
+
+        for name, param in [("Volume", track.mixer_device.volume), ("Pan", track.mixer_device.panning)]:
+            try:
+                env = clip.automation_envelope(param)
+                if env is not None:
+                    automated.append({"name": name, "source": "Mixer"})
+            except Exception:
+                pass
+
+        for i, send in enumerate(track.mixer_device.sends):
+            try:
+                env = clip.automation_envelope(send)
+                if env is not None:
+                    automated.append({"name": "Send " + chr(65 + i), "source": "Mixer"})
+            except Exception:
+                pass
+
+        for dev_idx, device in enumerate(track.devices):
+            for param in device.parameters:
+                try:
+                    env = clip.automation_envelope(param)
+                    if env is not None:
+                        automated.append({
+                            "name": param.name,
+                            "source": device.name,
+                            "device_index": dev_idx,
+                        })
+                except Exception:
+                    pass
+
+        return {"automated_parameters": automated, "count": len(automated)}
+    except Exception as e:
+        if ctrl:
+            ctrl.log_message("Error listing arrangement clip automated params: " + str(e))
+        raise
+
+
+def clear_arrangement_clip_automation(song, track_index, clip_index, parameter_name, ctrl=None):
+    """Clear automation envelope for a specific parameter in an arrangement clip."""
+    try:
+        track, clip = _get_arrangement_clip(song, track_index, clip_index)
+        param = _find_parameter(song, track_index, parameter_name)
+
+        if not hasattr(clip, 'clear_envelope'):
+            raise NotImplementedError("Arrangement clip does not support clear_envelope()")
+
+        clip.clear_envelope(param)
+        return {"cleared": True, "parameter": parameter_name, "track_index": track_index, "clip_index": clip_index}
+    except Exception as e:
+        if ctrl:
+            ctrl.log_message("Error clearing arrangement clip automation: " + str(e))
+        raise
+
+
+def clear_all_arrangement_clip_envelopes(song, track_index, clip_index, ctrl=None):
+    """Clear ALL automation envelopes from an arrangement clip."""
+    try:
+        _, clip = _get_arrangement_clip(song, track_index, clip_index)
+
+        if not hasattr(clip, 'clear_all_envelopes'):
+            raise NotImplementedError("Arrangement clip does not support clear_all_envelopes()")
+
+        clip.clear_all_envelopes()
+        return {"cleared_all": True, "track_index": track_index, "clip_index": clip_index, "clip_name": clip.name}
+    except Exception as e:
+        if ctrl:
+            ctrl.log_message("Error clearing all arrangement clip envelopes: " + str(e))
         raise
