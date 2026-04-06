@@ -1478,3 +1478,74 @@ def get_playing_clips(song, ctrl=None):
         if ctrl:
             ctrl.log_message("Error getting playing clips: " + str(e))
         raise
+
+
+def get_record_settings(song, ctrl=None):
+    """Get metronome, count-in, and record mode settings."""
+    try:
+        result = {
+            "metronome": song.metronome,
+            "record_mode": song.record_mode,
+            "overdub": song.overdub,
+            "arrangement_overdub": song.arrangement_overdub,
+            "session_record": song.session_record,
+        }
+        try:
+            result["count_in_duration"] = song.count_in_duration
+        except Exception:
+            result["count_in_duration"] = 0
+        try:
+            result["punch_in"] = song.punch_in
+            result["punch_out"] = song.punch_out
+        except Exception:
+            result["punch_in"] = False
+            result["punch_out"] = False
+        return result
+    except Exception as e:
+        if ctrl:
+            ctrl.log_message("Error getting record settings: " + str(e))
+        raise
+
+
+def set_record_mode(song, enabled, ctrl=None):
+    """Toggle arrangement recording."""
+    try:
+        song.record_mode = bool(enabled)
+        return {"record_mode": song.record_mode}
+    except Exception as e:
+        if ctrl:
+            ctrl.log_message("Error setting record mode: " + str(e))
+        raise
+
+
+def set_overdub(song, enabled, ctrl=None):
+    """Toggle MIDI overdub."""
+    try:
+        song.overdub = bool(enabled)
+        return {"overdub": song.overdub}
+    except Exception as e:
+        if ctrl:
+            ctrl.log_message("Error setting overdub: " + str(e))
+        raise
+
+
+def set_punch_in(song, enabled, ctrl=None):
+    """Toggle punch-in."""
+    try:
+        song.punch_in = bool(enabled)
+        return {"punch_in": song.punch_in}
+    except Exception as e:
+        if ctrl:
+            ctrl.log_message("Error setting punch in: " + str(e))
+        raise
+
+
+def set_punch_out(song, enabled, ctrl=None):
+    """Toggle punch-out."""
+    try:
+        song.punch_out = bool(enabled)
+        return {"punch_out": song.punch_out}
+    except Exception as e:
+        if ctrl:
+            ctrl.log_message("Error setting punch out: " + str(e))
+        raise

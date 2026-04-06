@@ -359,6 +359,16 @@ _MODIFYING_HANDLERS = {
     "transpose_clip_notes": lambda song, p, ctrl: handlers.midi.transpose_clip_notes(song, p.get("track_index", 0), p.get("clip_index", 0), p.get("semitones", 0), ctrl),
     "capture_midi": lambda song, p, ctrl: handlers.midi.capture_midi(song, ctrl),
     "apply_groove": lambda song, p, ctrl: handlers.midi.apply_groove(song, p.get("track_index", 0), p.get("clip_index", 0), p.get("groove_amount", 0.0), ctrl),
+    "quantize_clip_pitch": lambda song, p, ctrl: handlers.midi.quantize_clip_pitch(
+        song, p.get("track_index", 0), p.get("clip_index", 0),
+        p.get("pitch", 60), p.get("grid_size", 0.25), ctrl),
+    "replace_clip_notes": lambda song, p, ctrl: handlers.midi.replace_clip_notes(
+        song, p.get("track_index", 0), p.get("clip_index", 0),
+        p.get("notes", []), ctrl),
+    "set_record_mode": lambda song, p, ctrl: handlers.session.set_record_mode(song, p.get("enabled", False), ctrl),
+    "set_overdub": lambda song, p, ctrl: handlers.session.set_overdub(song, p.get("enabled", False), ctrl),
+    "set_punch_in": lambda song, p, ctrl: handlers.session.set_punch_in(song, p.get("enabled", False), ctrl),
+    "set_punch_out": lambda song, p, ctrl: handlers.session.set_punch_out(song, p.get("enabled", False), ctrl),
 
     # --- Automation ---
     "create_clip_automation": lambda song, p, ctrl: handlers.automation.create_clip_automation(
@@ -435,6 +445,14 @@ _MODIFYING_HANDLERS = {
         song, p.get("track_index", 0), p.get("device_index", 0),
         p.get("action", "play"), p.get("clip_slot_index"),
         track_type=p.get("track_type", "track"), ctrl=ctrl),
+
+    # --- Events ---
+    "subscribe_events": lambda song, p, ctrl: handlers.events.subscribe_events(
+        song, p.get("events", []),
+        clipping_threshold=p.get("clipping_threshold", 0.99),
+        clipping_debounce_ms=p.get("clipping_debounce_ms", 500),
+        selection_debounce_ms=p.get("selection_debounce_ms", 200), ctrl=ctrl),
+    "unsubscribe_events": lambda song, p, ctrl: handlers.events.unsubscribe_events(song, ctrl),
 }
 
 _READONLY_HANDLERS = {
@@ -453,6 +471,7 @@ _READONLY_HANDLERS = {
     "get_view_state": lambda song, p, ctrl: handlers.session.get_view_state(song, ctrl),
     "get_playing_clips": lambda song, p, ctrl: handlers.session.get_playing_clips(song, ctrl),
     "get_song_file_path": lambda song, p, ctrl: handlers.session.get_song_file_path(song, ctrl),
+    "get_record_settings": lambda song, p, ctrl: handlers.session.get_record_settings(song, ctrl),
 
     # --- Tracks ---
     "get_track_info": lambda song, p, ctrl: handlers.tracks.get_track_info(song, p.get("track_index", 0), ctrl),

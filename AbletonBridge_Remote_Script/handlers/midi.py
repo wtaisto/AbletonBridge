@@ -446,6 +446,83 @@ def apply_groove(song, track_index, clip_index, groove_amount, ctrl=None):
 # --- Helper ---
 
 
+def quantize_clip_pitch(song, track_index, clip_index, pitch, grid_size=0.25, ctrl=None):
+    """Quantize notes of a specific pitch in a clip."""
+    try:
+        clip = _get_midi_clip(song, track_index, clip_index)
+        clip.quantize_pitch(pitch, grid_size, 1.0)
+        return {"status": "ok", "track_index": track_index, "clip_index": clip_index, "pitch": pitch}
+    except Exception as e:
+        if ctrl:
+            ctrl.log_message("Error quantizing clip pitch: " + str(e))
+        raise
+
+
+def replace_clip_notes(song, track_index, clip_index, notes, ctrl=None):
+    """Replace all notes in a clip with a new set (atomic operation)."""
+    try:
+        _, clip = get_clip(song, track_index, clip_index)
+        if not hasattr(clip, 'get_notes'):
+            raise TypeError("Clip is not a MIDI clip")
+
+        # Clear existing notes -- try Live 11+ API first, fall back to legacy
+        if hasattr(clip, 'remove_notes_extended'):
+            clip.remove_notes_extended(0, 128, 0, clip.length + 1)
+        else:
+            clip.remove_notes(0, 0, clip.length + 1, 128)
+
+        # Add new notes
+        if notes:
+            note_specs = []
+            for n in notes:
+                note_specs.append({
+                    "pitch": max(0, min(127, int(n.get("pitch", 60)))),
+                    "start_time": max(0.0, float(n.get("start_time", 0.0))),
+                    "duration": max(0.01, float(n.get("duration", 0.25))),
+                    "velocity": max(1, min(127, int(n.get("velocity", 100)))),
+                    "mute": bool(n.get("mute", False)),
+                })
+
+            # Strategy 1: Live 12+ MidiNoteSpecification API
+            try:
+                import Live
+                if hasattr(Live.Clip, 'MidiNoteSpecification'):
+                    specs = []
+                    for s in note_specs:
+                        specs.append(Live.Clip.MidiNoteSpecification(
+                            pitch=s["pitch"], start_time=s["start_time"],
+                            duration=s["duration"], velocity=s["velocity"],
+                            mute=s["mute"]))
+                    clip.add_new_notes(tuple(specs))
+                    return {"status": "ok", "note_count": len(notes)}
+            except Exception:
+                pass
+
+            # Strategy 2: Legacy tuple-based add_new_notes (Live 11+)
+            if hasattr(clip, 'add_new_notes'):
+                try:
+                    legacy_tuples = tuple(
+                        (s["pitch"], s["start_time"], s["duration"], s["velocity"], s["mute"])
+                        for s in note_specs
+                    )
+                    clip.add_new_notes(legacy_tuples)
+                    return {"status": "ok", "note_count": len(notes)}
+                except Exception:
+                    pass
+
+            # Strategy 3: Legacy set_notes fallback
+            live_notes = []
+            for s in note_specs:
+                live_notes.append((s["pitch"], s["start_time"], s["duration"], int(s["velocity"]), s["mute"]))
+            clip.set_notes(tuple(live_notes))
+
+        return {"status": "ok", "note_count": len(notes) if notes else 0}
+    except Exception as e:
+        if ctrl:
+            ctrl.log_message("Error replacing clip notes: " + str(e))
+        raise
+
+
 def _get_midi_clip(song, track_index, clip_index):
     """Get a MIDI clip with validation."""
     _, clip = get_clip(song, track_index, clip_index)

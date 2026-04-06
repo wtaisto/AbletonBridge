@@ -190,6 +190,18 @@ def get_device_parameters(song, track_index, device_index, track_type="track", c
                 param_info["display_value"] = param.str_for_value(param.value)
             except Exception:
                 pass
+            try:
+                param_info["default_value"] = param.default_value
+            except Exception:
+                pass
+            try:
+                param_info["automation_state"] = param.automation_state
+            except Exception:
+                pass
+            try:
+                param_info["is_enabled"] = param.is_enabled
+            except Exception:
+                pass
             parameters.append(param_info)
 
         return {
