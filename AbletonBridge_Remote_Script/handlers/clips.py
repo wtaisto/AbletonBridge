@@ -708,10 +708,19 @@ def get_clip_properties(song, track_index, clip_index, ctrl=None):
             "name": clip.name,
             "length": clip.length,
             "is_midi_clip": hasattr(clip, 'get_notes'),
-            "is_audio_clip": clip.is_audio_clip,
-            "is_playing": clip.is_playing,
-            "is_recording": clip.is_recording,
         }
+        try:
+            result["is_audio_clip"] = clip.is_audio_clip
+        except Exception:
+            result["is_audio_clip"] = not hasattr(clip, 'get_notes')
+        try:
+            result["is_playing"] = clip.is_playing
+        except Exception:
+            result["is_playing"] = False
+        try:
+            result["is_recording"] = clip.is_recording
+        except Exception:
+            result["is_recording"] = False
         for prop in ("start_marker", "end_marker", "loop_start", "loop_end",
                       "looping", "warping", "color_index", "is_triggered",
                       "playing_position", "launch_mode", "velocity_amount",
