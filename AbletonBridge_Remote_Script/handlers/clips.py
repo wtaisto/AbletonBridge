@@ -727,9 +727,19 @@ def get_clip_properties(song, track_index, clip_index, ctrl=None):
                       "legato", "ram_mode", "muted", "groove",
                       "signature_numerator", "signature_denominator",
                       "start_time", "end_time", "has_envelopes",
-                      "pitch_coarse", "pitch_fine", "gain"):
+                      "pitch_coarse", "pitch_fine", "gain",
+                      "launch_quantization"):
             try:
-                result[prop] = getattr(clip, prop)
+                val = getattr(clip, prop)
+                # Coerce LOM enum/proxy values to JSON-safe types
+                if isinstance(val, bool):
+                    result[prop] = val
+                elif isinstance(val, (int, float)):
+                    result[prop] = val
+                elif hasattr(val, 'value'):
+                    result[prop] = int(val)
+                else:
+                    result[prop] = val
             except Exception:
                 pass
         for prop in ("follow_action_0", "follow_action_1",
@@ -737,7 +747,14 @@ def get_clip_properties(song, track_index, clip_index, ctrl=None):
                       "follow_action_enabled", "follow_action_linked"):
             try:
                 val = getattr(clip, prop)
-                result[prop] = int(val) if hasattr(val, 'value') else val
+                if isinstance(val, bool):
+                    result[prop] = val
+                elif hasattr(val, 'value'):
+                    result[prop] = int(val)
+                elif isinstance(val, (int, float)):
+                    result[prop] = val
+                else:
+                    result[prop] = val
             except Exception:
                 pass
         return result
