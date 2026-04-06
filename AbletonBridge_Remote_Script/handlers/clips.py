@@ -724,7 +724,7 @@ def get_clip_properties(song, track_index, clip_index, ctrl=None):
         for prop in ("start_marker", "end_marker", "loop_start", "loop_end",
                       "looping", "warping", "color_index", "is_triggered",
                       "playing_position", "launch_mode", "velocity_amount",
-                      "legato", "ram_mode", "muted", "groove",
+                      "legato", "ram_mode", "muted",
                       "signature_numerator", "signature_denominator",
                       "start_time", "end_time", "has_envelopes",
                       "pitch_coarse", "pitch_fine", "gain",
@@ -736,10 +736,13 @@ def get_clip_properties(song, track_index, clip_index, ctrl=None):
                     result[prop] = val
                 elif isinstance(val, (int, float)):
                     result[prop] = val
+                elif isinstance(val, str):
+                    result[prop] = val
                 elif hasattr(val, 'value'):
                     result[prop] = int(val)
                 else:
-                    result[prop] = val
+                    # LOM objects (e.g. Groove) - store name if available
+                    result[prop] = str(val)
             except Exception:
                 pass
         for prop in ("follow_action_0", "follow_action_1",
@@ -749,12 +752,12 @@ def get_clip_properties(song, track_index, clip_index, ctrl=None):
                 val = getattr(clip, prop)
                 if isinstance(val, bool):
                     result[prop] = val
-                elif hasattr(val, 'value'):
-                    result[prop] = int(val)
                 elif isinstance(val, (int, float)):
                     result[prop] = val
+                elif hasattr(val, 'value'):
+                    result[prop] = int(val)
                 else:
-                    result[prop] = val
+                    result[prop] = str(val)
             except Exception:
                 pass
         return result
